@@ -1,0 +1,27 @@
+# Python / środowisko
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+env/
+
+# Dane, checkpointy, logi
+data/
+*.csv
+*.json
+*.jsonl
+*.pt
+*.pth
+*.bin
+*.ckpt
+*.safetensors
+checkpoints/
+logs/
+runs/
+wandb/
+
+# System / edytory
+.DS_Store
+.vscode/
+.idea/
