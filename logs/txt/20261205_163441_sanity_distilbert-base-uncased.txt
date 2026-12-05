@@ -1,0 +1,20 @@
+RUN: 20261205_163441_sanity_distilbert-base-uncased
+STARTED_AT: 2026-12-05 16:34:41
+HPARAMS: {"mode": "sanity", "model_name": "distilbert-base-uncased", "loss_fn": "weighted_cross_entropy", "optimizer": "AdamW", "lr": 5e-05, "weight_decay": 0.0, "batch_size": 32, "max_len": 128, "epochs": 1, "sanity_steps": 40, "dataset_size": 50000, "seed": 42, "device": "cuda", "train_size": 40000, "val_size": 5000, "test_size": 5000}
+----------------------------------------------------------------------
+[16:34:46] Device: cuda | Model: distilbert-base-uncased | Split: 40000/5000/5000
+[16:34:46] Wagi klas: sadness=0.554, joy=0.486, love=2.233, anger=1.200, fear=1.504, surprise=5.266
+[16:34:50] Sanity check: overfit na 1 batchu (32 próbek, 40 kroków)
+[16:34:50] Rozkład klas w batchu sanity (6/6 klas): sadness=11, joy=10, love=2, anger=2, fear=5, surprise=2
+time=16:34:51 | elapsed=9.95s | step=1 | split=sanity_batch | acc=0.093750 | macro_f1=0.046798 | weighted_f1=0.057728 | loss=1.808450
+time=16:34:51 | elapsed=10.35s | step=5 | split=sanity_batch | acc=0.187500 | macro_f1=0.208974 | weighted_f1=0.134615 | loss=1.633974
+time=16:34:52 | elapsed=10.84s | step=10 | split=sanity_batch | acc=0.593750 | macro_f1=0.493056 | weighted_f1=0.477865 | loss=1.262585
+time=16:34:52 | elapsed=11.33s | step=15 | split=sanity_batch | acc=0.718750 | macro_f1=0.789461 | weighted_f1=0.634600 | loss=0.886424
+time=16:34:53 | elapsed=11.83s | step=20 | split=sanity_batch | acc=0.812500 | macro_f1=0.882556 | weighted_f1=0.788209 | loss=0.576682
+time=16:34:53 | elapsed=12.32s | step=25 | split=sanity_batch | acc=0.968750 | macro_f1=0.983982 | weighted_f1=0.968607 | loss=0.357219
+time=16:34:54 | elapsed=12.81s | step=30 | split=sanity_batch | acc=1.000000 | macro_f1=1.000000 | weighted_f1=1.000000 | loss=0.213480
+time=16:34:54 | elapsed=13.31s | step=35 | split=sanity_batch | acc=1.000000 | macro_f1=1.000000 | weighted_f1=1.000000 | loss=0.137802
+time=16:34:55 | elapsed=13.81s | step=40 | split=sanity_batch | acc=1.000000 | macro_f1=1.000000 | weighted_f1=1.000000 | loss=0.076445
+[16:34:56] Zapisano checkpoint sanity check: checkpoints\sanity_model.pt
+FINAL_METRICS: {"acc": 1.0, "macro_f1": 1.0, "weighted_f1": 1.0, "loss": 0.076445}
+Czas trwania: 15.47s

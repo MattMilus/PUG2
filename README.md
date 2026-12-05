@@ -32,26 +32,28 @@ pip install -r requirements.txt
 ```bash
 python src/main.py --mode sanity
 ```
-Log tekstowy zapisuje się w `logs/txt/`, a wykresy + HParams w `logs/tb/`.
+Log tekstowy zapisuje się w `logs/txt/`, a wykresy + HParams w `logs/tb/sanity/` (dla pełnego treningu w `logs/tb/train/`).
 
 2. **Podgląd logów i HParams w TensorBoard:**
 ```bash
-tensorboard --logdir logs/tb
+tensorboard --logdir logs/tb/sanity
+# lub dla pełnego treningu:
+tensorboard --logdir logs/tb/train
 ```
 
 3. **Aplikacja Demo (CLI):**
 ```bash
 python src/demo.py
 ```
-*(Domyślnie używa `checkpoints/best_model.pt` jeśli istnieje, w przeciwnym razie `checkpoints/sanity_model.pt`; można też podać `--checkpoint ...`.)*
+*(Domyślnie używa najnowszego `checkpoints/<run>/best_model.pt` lub `checkpoints/best_model.pt` jeśli istnieje, w przeciwnym razie `checkpoints/sanity_model.pt`; można też podać `--checkpoint ...`.)*
 
 4. **Pełny trening (pod Etap 3) i ewaluacja:**
 ```bash
 python src/main.py --mode train
-python src/main.py --mode eval --checkpoint checkpoints/best_model.pt
+python src/main.py --mode eval --checkpoint checkpoints/<run>/best_model.pt
 ```
 Wznowienie przerwanego treningu:
 ```bash
-python src/main.py --mode train --resume checkpoints/last_model.pt
+python src/main.py --mode train --resume checkpoints/<run>/last_model.pt
 ```
 
