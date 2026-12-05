@@ -1,0 +1,12 @@
+# Minimal dependencies for Emotion Classification (Phase 2)
+# NOTE: No pretrained model libraries (no transformers, no nltk downloads, no GloVe downloads).
+# Only the dair-ai/emotion dataset is downloaded via `datasets` and cached locally.
+torch>=2.2.0
+datasets>=2.18.0
+scikit-learn>=1.4.0
+tensorboard>=2.16.0
+matplotlib>=3.8.0
+numpy>=1.26.0
+pandas>=2.2.0
+pyarrow>=15.0.0
+pytest>=8.0.0
