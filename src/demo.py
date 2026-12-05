@@ -11,7 +11,7 @@ import torch
 import torch.nn.functional as F
 from transformers import AutoModelForSequenceClassification, AutoTokenizer
 
-from config import CKPT_DIR, DATASET_SIZE, EMOTION_LABELS, MAX_LEN, MODEL_NAME, SEED
+import config
 from data import load_emotion_splits
 
 
@@ -22,7 +22,7 @@ def predict(text, model, tokenizer, max_len, device):
         logits = model(**enc).logits
         probs = F.softmax(logits, dim=-1).squeeze(0).cpu().tolist()
     pred_id = int(torch.tensor(probs).argmax().item())
-    return EMOTION_LABELS[pred_id], probs
+    return config.EMOTION_LABELS[pred_id], probs
 
 
 def show_prediction(text, pred_label, probs, true_label=None):
@@ -32,36 +32,45 @@ def show_prediction(text, pred_label, probs, true_label=None):
     if true_label is not None:
         status = "POPRAWNA" if pred_label == true_label else "BŁĘDNA"
         print(f"Prawda     : {true_label.upper()} [{status}]")
-    probs_str = " | ".join(f"{lbl}: {p * 100:.1f}%" for lbl, p in zip(EMOTION_LABELS, probs))
+    probs_str = " | ".join(f"{lbl}: {p * 100:.1f}%" for lbl, p in zip(config.EMOTION_LABELS, probs))
     print(f"Rozkład    : {probs_str}")
     print("-" * 65)
 
 
+def default_checkpoint():
+    best = os.path.join(config.CKPT_DIR, "best_model.pt")
+    if os.path.exists(best):
+        return best
+    return os.path.join(config.CKPT_DIR, "sanity_model.pt")
+
+
 def main():
     parser = argparse.ArgumentParser(description="Demo CLI - Klasyfikacja emocji w tekście")
-    parser.add_argument("--checkpoint", default=os.path.join(CKPT_DIR, "sanity_model.pt"))
-    parser.add_argument("--dataset-size", type=int, default=DATASET_SIZE)
-    parser.add_argument("--seed", type=int, default=SEED)
+    parser.add_argument("--checkpoint", default=default_checkpoint())
     args = parser.parse_args()
 
     device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
-    model_name = MODEL_NAME
-    max_len = MAX_LEN
+    model_name = config.MODEL_NAME
+    max_len = config.MAX_LEN
 
     if os.path.exists(args.checkpoint):
         ckpt = torch.load(args.checkpoint, map_location=device, weights_only=False)
-        model_name = ckpt.get("model_name", MODEL_NAME)
-        max_len = ckpt.get("max_len", MAX_LEN)
-        model = AutoModelForSequenceClassification.from_pretrained(model_name, num_labels=len(EMOTION_LABELS)).to(device)
+        model_name = ckpt.get("model_name", config.MODEL_NAME)
+        max_len = ckpt.get("max_len", config.MAX_LEN)
+        model = AutoModelForSequenceClassification.from_pretrained(
+            model_name, num_labels=len(config.EMOTION_LABELS)
+        ).to(device)
         model.load_state_dict(ckpt["model_state_dict"])
         print(f"Załadowano checkpoint: {args.checkpoint} ({model_name}, device={device})")
     else:
-        print(f"Uwaga: nie znaleziono {args.checkpoint} - ładowanie bazowego {model_name} (bez wag z treningu).")
-        model = AutoModelForSequenceClassification.from_pretrained(model_name, num_labels=len(EMOTION_LABELS)).to(device)
+        print(f"Uwaga: nie znaleziono {args.checkpoint} - ładowanie bazowego {model_name}.")
+        model = AutoModelForSequenceClassification.from_pretrained(
+            model_name, num_labels=len(config.EMOTION_LABELS)
+        ).to(device)
 
     model.eval()
     tokenizer = AutoTokenizer.from_pretrained(model_name)
-    _, _, test_df = load_emotion_splits(dataset_size=args.dataset_size, seed=args.seed)
+    _, _, test_df = load_emotion_splits(dataset_size=config.DATASET_SIZE, seed=config.SEED)
     print(f"Załadowano wyizolowany zbiór testowy ({len(test_df)} próbek).")
 
     while True:
@@ -69,9 +78,9 @@ def main():
         print("[2] Losowa próbka ze zbioru testowego")
         print(f"[3] Próbka testowa po numerze (0..{len(test_df) - 1})")
         print("[q] Wyjście")
-        choice = input("Wybór: ").strip().lower()
+        choice = input("Wybór (lub wpisz od razu zdanie po angielsku): ").strip()
 
-        if choice == "q":
+        if choice.lower() == "q":
             break
         elif choice == "1":
             text = input("Podaj tekst po angielsku: ").strip()
@@ -82,17 +91,19 @@ def main():
             idx = random.randrange(len(test_df))
             row = test_df.iloc[idx]
             pred, probs = predict(row["text"], model, tokenizer, max_len, device)
-            show_prediction(row["text"], pred, probs, true_label=EMOTION_LABELS[int(row["label"])])
+            show_prediction(row["text"], pred, probs, true_label=config.EMOTION_LABELS[int(row["label"])])
         elif choice == "3":
             try:
                 idx = int(input(f"Indeks (0..{len(test_df) - 1}): ").strip())
                 row = test_df.iloc[idx]
                 pred, probs = predict(row["text"], model, tokenizer, max_len, device)
-                show_prediction(row["text"], pred, probs, true_label=EMOTION_LABELS[int(row["label"])])
+                show_prediction(row["text"], pred, probs, true_label=config.EMOTION_LABELS[int(row["label"])])
             except (ValueError, IndexError):
                 print("Niepoprawny indeks.")
-        else:
-            print("Nieznana opcja.")
+        elif choice:
+            # Jeśli użytkownik od razu wpisał tekst zamiast cyfry menu, klasyfikujemy go bezpośrednio
+            pred, probs = predict(choice, model, tokenizer, max_len, device)
+            show_prediction(choice, pred, probs)
 
 
 if __name__ == "__main__":

@@ -18,19 +18,7 @@ from torch.utils.data import DataLoader
 from torch.utils.tensorboard import SummaryWriter
 from transformers import AutoModelForSequenceClassification, AutoTokenizer
 
-from config import (
-    BATCH_SIZE,
-    CKPT_DIR,
-    DATASET_SIZE,
-    EMOTION_LABELS,
-    EPOCHS,
-    LOG_DIR,
-    LR,
-    MAX_LEN,
-    MODEL_NAME,
-    SANITY_STEPS,
-    SEED,
-)
+import config
 from data import EmotionDataset, compute_class_weights, load_emotion_splits, make_collate_fn
 
 
@@ -95,16 +83,16 @@ def compute_metrics(y_true, y_pred):
     }
 
 
-def save_checkpoint(path, model, optimizer, epoch, step, best_metric, args):
+def save_checkpoint(path, model, optimizer, epoch, step, best_macro_f1):
     os.makedirs(os.path.dirname(path), exist_ok=True)
     torch.save(
         {
             "epoch": epoch,
             "step": step,
-            "best_macro_f1": best_metric,
-            "model_name": args.model_name,
-            "max_len": args.max_len,
-            "label_names": EMOTION_LABELS,
+            "best_macro_f1": best_macro_f1,
+            "model_name": config.MODEL_NAME,
+            "max_len": config.MAX_LEN,
+            "label_names": config.EMOTION_LABELS,
             "model_state_dict": model.state_dict(),
             "optimizer_state_dict": optimizer.state_dict(),
         },
@@ -132,11 +120,11 @@ def evaluate(model, loader, criterion, device):
 
     metrics = compute_metrics(y_true, y_pred)
     metrics["loss"] = total_loss / max(len(y_true), 1)
-    cm = confusion_matrix(y_true, y_pred, labels=list(range(len(EMOTION_LABELS))))
+    cm = confusion_matrix(y_true, y_pred, labels=list(range(len(config.EMOTION_LABELS))))
     return metrics, cm
 
 
-def run_sanity_check(model, optimizer, criterion, loader, device, log, log_text, ckpt_path, args):
+def run_sanity_check(model, optimizer, criterion, loader, device, log, log_text, ckpt_path):
     """Overfit na jednym batchu treningowym - sprawdzenie poprawności potoku uczenia."""
     model.train()
     batch = next(iter(loader))
@@ -144,10 +132,10 @@ def run_sanity_check(model, optimizer, criterion, loader, device, log, log_text,
     attention_mask = batch["attention_mask"].to(device)
     labels = batch["labels"].to(device)
 
-    log_text(f"Sanity check: overfit na 1 batchu ({labels.size(0)} próbek, {args.sanity_steps} kroków)")
+    log_text(f"Sanity check: overfit na 1 batchu ({labels.size(0)} próbek, {config.SANITY_STEPS} kroków)")
 
     last_metrics = {}
-    for step in range(1, args.sanity_steps + 1):
+    for step in range(1, config.SANITY_STEPS + 1):
         optimizer.zero_grad()
         logits = model(input_ids=input_ids, attention_mask=attention_mask).logits
         loss = criterion(logits, labels)
@@ -160,32 +148,32 @@ def run_sanity_check(model, optimizer, criterion, loader, device, log, log_text,
         m["loss"] = float(loss.item())
         last_metrics = m
 
-        if step == 1 or step % 5 == 0 or step == args.sanity_steps:
+        if step == 1 or step % 5 == 0 or step == config.SANITY_STEPS:
             log(step, m, split="sanity_batch")
 
-    save_checkpoint(ckpt_path, model, optimizer, 1, args.sanity_steps, last_metrics["macro_f1"], args)
+    save_checkpoint(ckpt_path, model, optimizer, 1, config.SANITY_STEPS, last_metrics["macro_f1"])
     log_text(f"Zapisano checkpoint sanity check: {ckpt_path}")
     return last_metrics
 
 
-def run_train(model, optimizer, criterion, train_loader, val_loader, test_loader, device, log, log_text, args):
+def run_train(model, optimizer, criterion, train_loader, val_loader, test_loader, device, log, log_text, resume_path=None):
     best_macro_f1 = -1.0
     start_epoch = 1
     global_step = 0
 
-    best_ckpt = os.path.join(args.ckpt_dir, "best_model.pt")
-    last_ckpt = os.path.join(args.ckpt_dir, "last_model.pt")
+    best_ckpt = os.path.join(config.CKPT_DIR, "best_model.pt")
+    last_ckpt = os.path.join(config.CKPT_DIR, "last_model.pt")
 
-    if args.resume and os.path.exists(args.resume):
-        ckpt = torch.load(args.resume, map_location=device, weights_only=False)
+    if resume_path and os.path.exists(resume_path):
+        ckpt = torch.load(resume_path, map_location=device, weights_only=False)
         model.load_state_dict(ckpt["model_state_dict"])
         optimizer.load_state_dict(ckpt["optimizer_state_dict"])
         start_epoch = ckpt.get("epoch", 0) + 1
         global_step = ckpt.get("step", 0)
         best_macro_f1 = ckpt.get("best_macro_f1", -1.0)
-        log_text(f"Wznowiono trening z {args.resume} (start_epoch={start_epoch})")
+        log_text(f"Wznowiono trening z {resume_path} (start_epoch={start_epoch})")
 
-    for epoch in range(start_epoch, args.epochs + 1):
+    for epoch in range(start_epoch, config.EPOCHS + 1):
         model.train()
         for batch in train_loader:
             global_step += 1
@@ -208,10 +196,10 @@ def run_train(model, optimizer, criterion, train_loader, val_loader, test_loader
 
         if val_metrics["macro_f1"] > best_macro_f1:
             best_macro_f1 = val_metrics["macro_f1"]
-            save_checkpoint(best_ckpt, model, optimizer, epoch, global_step, best_macro_f1, args)
+            save_checkpoint(best_ckpt, model, optimizer, epoch, global_step, best_macro_f1)
             log_text(f"Zapisano najlepszy model: {best_ckpt} (val_macro_f1={best_macro_f1:.4f})")
 
-        save_checkpoint(last_ckpt, model, optimizer, epoch, global_step, best_macro_f1, args)
+        save_checkpoint(last_ckpt, model, optimizer, epoch, global_step, best_macro_f1)
 
     # Ewaluacja na wyizolowanym zbiorze testowym dla najlepszego checkpointu
     best_state = torch.load(best_ckpt, map_location=device, weights_only=False)
@@ -225,45 +213,33 @@ def run_train(model, optimizer, criterion, train_loader, val_loader, test_loader
 def parse_args():
     parser = argparse.ArgumentParser(description="Klasyfikacja emocji w tekście - Etap 2")
     parser.add_argument("--mode", choices=["sanity", "train", "eval"], default="sanity")
-    parser.add_argument("--dataset-size", type=int, default=DATASET_SIZE, help="Rozmiar próbki danych (domyślnie z config.py)")
-    parser.add_argument("--seed", type=int, default=SEED)
-    parser.add_argument("--model-name", default=MODEL_NAME)
-    parser.add_argument("--optimizer", choices=["adam", "sgd"], default="adam")
-    parser.add_argument("--batch-size", type=int, default=BATCH_SIZE)
-    parser.add_argument("--max-len", type=int, default=MAX_LEN)
-    parser.add_argument("--lr", type=float, default=LR)
-    parser.add_argument("--epochs", type=int, default=EPOCHS)
-    parser.add_argument("--sanity-steps", type=int, default=SANITY_STEPS)
-    parser.add_argument("--log-dir", default=LOG_DIR)
-    parser.add_argument("--ckpt-dir", default=CKPT_DIR)
-    parser.add_argument("--checkpoint", default=os.path.join(CKPT_DIR, "best_model.pt"))
+    parser.add_argument("--checkpoint", default=os.path.join(config.CKPT_DIR, "best_model.pt"))
     parser.add_argument("--resume", default=None)
-    parser.add_argument("--run-name", default=None)
     return parser.parse_args()
 
 
 def main():
     args = parse_args()
-    set_seed(args.seed)
+    set_seed(config.SEED)
     device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
 
-    train_df, val_df, test_df = load_emotion_splits(dataset_size=args.dataset_size, seed=args.seed)
-    tokenizer = AutoTokenizer.from_pretrained(args.model_name)
-    collate_fn = make_collate_fn(tokenizer, args.max_len)
+    train_df, val_df, test_df = load_emotion_splits(dataset_size=config.DATASET_SIZE, seed=config.SEED)
+    tokenizer = AutoTokenizer.from_pretrained(config.MODEL_NAME)
+    collate_fn = make_collate_fn(tokenizer, config.MAX_LEN)
 
-    gen = torch.Generator().manual_seed(args.seed)
-    train_loader = DataLoader(EmotionDataset(train_df), batch_size=args.batch_size, shuffle=True, collate_fn=collate_fn, generator=gen)
-    val_loader = DataLoader(EmotionDataset(val_df), batch_size=args.batch_size, shuffle=False, collate_fn=collate_fn)
-    test_loader = DataLoader(EmotionDataset(test_df), batch_size=args.batch_size, shuffle=False, collate_fn=collate_fn)
+    gen = torch.Generator().manual_seed(config.SEED)
+    train_loader = DataLoader(EmotionDataset(train_df), batch_size=config.BATCH_SIZE, shuffle=True, collate_fn=collate_fn, generator=gen)
+    val_loader = DataLoader(EmotionDataset(val_df), batch_size=config.BATCH_SIZE, shuffle=False, collate_fn=collate_fn)
+    test_loader = DataLoader(EmotionDataset(test_df), batch_size=config.BATCH_SIZE, shuffle=False, collate_fn=collate_fn)
 
     # Ważona funkcja Cross-Entropy (zgodnie z prezentacją)
-    class_weights = compute_class_weights(train_df["label"], len(EMOTION_LABELS), device)
+    class_weights = compute_class_weights(train_df["label"], len(config.EMOTION_LABELS), device)
     criterion = nn.CrossEntropyLoss(weight=class_weights)
 
     if args.mode == "eval":
         ckpt = torch.load(args.checkpoint, map_location=device, weights_only=False)
         model = AutoModelForSequenceClassification.from_pretrained(
-            ckpt["model_name"], num_labels=len(EMOTION_LABELS)
+            ckpt["model_name"], num_labels=len(config.EMOTION_LABELS)
         ).to(device)
         model.load_state_dict(ckpt["model_state_dict"])
         metrics, cm = evaluate(model, test_loader, criterion, device)
@@ -271,38 +247,44 @@ def main():
         print("Macierz pomyłek:\n", cm)
         return
 
-    run_name = args.run_name or f"{args.mode}_distilbert"
-    hparams = vars(args) | {
+    hparams = {
+        "mode": args.mode,
+        "model_name": config.MODEL_NAME,
+        "optimizer": "AdamW",
+        "lr": config.LR,
+        "weight_decay": config.WEIGHT_DECAY,
+        "batch_size": config.BATCH_SIZE,
+        "max_len": config.MAX_LEN,
+        "epochs": config.EPOCHS if args.mode == "train" else 1,
+        "sanity_steps": config.SANITY_STEPS if args.mode == "sanity" else 0,
+        "dataset_size": config.DATASET_SIZE,
+        "seed": config.SEED,
         "device": str(device),
         "train_size": len(train_df),
         "val_size": len(val_df),
         "test_size": len(test_df),
     }
-    log, log_text, close, txt_path, tb_path = get_logger(args.log_dir, run_name, hparams)
+    log, log_text, close, txt_path, tb_path = get_logger(config.LOG_DIR, f"{args.mode}_distilbert", hparams)
     final_metrics = {}
 
     try:
         model = AutoModelForSequenceClassification.from_pretrained(
-            args.model_name, num_labels=len(EMOTION_LABELS)
+            config.MODEL_NAME, num_labels=len(config.EMOTION_LABELS)
         ).to(device)
 
-        # Model bazowy Etapu 2: bez dodatkowej regularyzacji (weight_decay=0), Adam lub SGD
-        if args.optimizer == "adam":
-            optimizer = torch.optim.Adam(model.parameters(), lr=args.lr)
-        else:
-            optimizer = torch.optim.SGD(model.parameters(), lr=args.lr, momentum=0.9)
+        optimizer = torch.optim.AdamW(model.parameters(), lr=config.LR, weight_decay=config.WEIGHT_DECAY)
 
-        log_text(f"Device: {device} | Model: {args.model_name} | Split: {len(train_df)}/{len(val_df)}/{len(test_df)}")
-        log_text("Wagi klas: " + ", ".join(f"{l}={w:.3f}" for l, w in zip(EMOTION_LABELS, class_weights.tolist())))
+        log_text(f"Device: {device} | Model: {config.MODEL_NAME} | Split: {len(train_df)}/{len(val_df)}/{len(test_df)}")
+        log_text("Wagi klas: " + ", ".join(f"{l}={w:.3f}" for l, w in zip(config.EMOTION_LABELS, class_weights.tolist())))
 
         if args.mode == "sanity":
-            sanity_ckpt = os.path.join(args.ckpt_dir, "sanity_model.pt")
+            sanity_ckpt = os.path.join(config.CKPT_DIR, "sanity_model.pt")
             final_metrics = run_sanity_check(
-                model, optimizer, criterion, train_loader, device, log, log_text, sanity_ckpt, args
+                model, optimizer, criterion, train_loader, device, log, log_text, sanity_ckpt
             )
         else:
             final_metrics = run_train(
-                model, optimizer, criterion, train_loader, val_loader, test_loader, device, log, log_text, args
+                model, optimizer, criterion, train_loader, val_loader, test_loader, device, log, log_text, args.resume
             )
     finally:
         close(final_metrics)

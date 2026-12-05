@@ -15,11 +15,12 @@ SEED = 42
 # 6 klas emocji w zbiorze dair-ai/emotion
 EMOTION_LABELS = ["sadness", "joy", "love", "anger", "fear", "surprise"]
 
-# Domyślny model i hiperparametry bazowe
+# Model i hiperparametry bazowe (Etap 2: bez regularyzacji na starcie -> weight_decay=0.0)
 MODEL_NAME = "distilbert-base-uncased"
 MAX_LEN = 128
 BATCH_SIZE = 32
 LR = 5e-5
+WEIGHT_DECAY = 0.0
 EPOCHS = 3
 SANITY_STEPS = 40
 
