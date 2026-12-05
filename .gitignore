@@ -5,9 +5,8 @@ __pycache__/
 .venv/
 venv/
 env/
-.pytest_cache/
 
-# Dane i checkpointy (instrukcja Etapu 2: "upload project code (not data!)")
+# Dane i checkpointy (nie wrzucamy na repo/eNauczanie)
 data/
 *.csv
 *.parquet
@@ -20,10 +19,8 @@ data/
 *.safetensors
 checkpoints/
 
-# Logi (z wyjątkiem czystego logu z sanity check do oddania na eNauczanie)
-logs/*
-!logs/sanity_check/
-!logs/sanity_check/*.txt
+# Logi (zostawiamy możliwość śledzenia logu tekstowego z sanity checka)
+logs/tb/
 runs/
 wandb/
 
