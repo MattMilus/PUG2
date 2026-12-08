@@ -23,7 +23,7 @@ def remove_text_duplicates(df):
     df["label"] = df["label"].astype(int)
     return df[df["text"].str.len() > 0].drop_duplicates(subset=["text"]).reset_index(drop=True)
 
-def load_or_cache_raw_emotion_dataset(df):
+def load_or_cache_raw_emotion_dataset():
     raw_path = os.path.join(DATA_DIR, "raw", "dair_ai_emotion_unsplit.parquet")
     if os.path.exists(raw_path):
         df = pd.read_parquet(raw_path)
@@ -71,7 +71,7 @@ def load_emotion_splits(dataset_size=DATASET_SIZE, seed=SEED):
     if already_generated(train_path, val_path, test_path):
         return pd.read_parquet(train_path), pd.read_parquet(val_path), pd.read_parquet(test_path)
 
-    df = load_or_cache_raw_emotion_dataset(df)
+    df = load_or_cache_raw_emotion_dataset()
 
     df = remove_text_duplicates(df)
 
