@@ -1,5 +1,3 @@
-"""Prosta aplikacja demonstracyjna w terminalu (CLI) - Etap 2."""
-
 import argparse
 import glob
 import os
@@ -67,9 +65,9 @@ def main():
             model_name, num_labels=len(labels)
         ).to(device)
         model.load_state_dict(ckpt["model_state_dict"])
-        print(f"Załadowano checkpoint: {args.checkpoint} ({model_name}, device={device})")
+        print(f"Zaladowano checkpoint: {args.checkpoint} ({model_name}, device={device})")
     else:
-        print(f"Uwaga: nie znaleziono {args.checkpoint} - ładowanie bazowego {model_name}.")
+        print(f"Uwaga: nie znaleziono {args.checkpoint} - ladowanie bazowego {model_name}.")
         model = AutoModelForSequenceClassification.from_pretrained(
             model_name, num_labels=len(labels)
         ).to(device)
@@ -77,15 +75,15 @@ def main():
     model.eval()
     tokenizer = AutoTokenizer.from_pretrained(model_name)
     _, _, test_df = load_emotion_splits(dataset_size=config.DATASET_SIZE, seed=config.SEED)
-    print(f"Załadowano wyizolowany zbiór testowy ({len(test_df)} próbek).")
+    print(f"Zaladowano wyizolowany zbior testowy ({len(test_df)} probek).")
 
     try:
         while True:
-            print("\n[1] Wpisz własny tekst (EN)")
-            print("[2] Losowa próbka ze zbioru testowego")
-            print(f"[3] Próbka testowa po numerze (0..{len(test_df) - 1})")
+            print("\n[1] Wpisz wlasny tekst (EN)")
+            print("[2] Losowa probka ze zbioru testowego")
+            print(f"[3] Probka testowa po numerze (0..{len(test_df) - 1})")
             print("[q] Wyjście")
-            choice = input("Wybór (lub wpisz od razu zdanie po angielsku): ").strip()
+            choice = input("Wybor (lub wpisz od razu zdanie po angielsku): ").strip()
 
             if choice.lower() == "q":
                 break
@@ -114,7 +112,7 @@ def main():
                 pred, probs = predict(choice, model, tokenizer, max_len, device, labels)
                 show_prediction(choice, pred, probs, labels)
     except (KeyboardInterrupt, EOFError):
-        print("\nZakończono działanie aplikacji demo.")
+        print("\nZakonczono dzialanie aplikacji demo.")
 
 
 if __name__ == "__main__":

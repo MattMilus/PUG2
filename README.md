@@ -1,4 +1,4 @@
-# Klasyfikacja emocji w tekście w języku angielskim (PUG — Etap 2)
+# Klasyfikacja emocji w tekście w języku angielskim (PUG - Etap 2)
 
 **Autorzy:** Mateusz Milewski (203714), Wiktor Müller (203610)  
 **Zbiór danych:** `dair-ai/emotion` (6 klas: `sadness`, `joy`, `love`, `anger`, `fear`, `surprise`)  
@@ -6,10 +6,10 @@
 
 ## Struktura plików
 
-- `src/config.py` — wszystkie parametry projektu w jednym miejscu (`DATASET_SIZE`, `SEED`, `LR`, `BATCH_SIZE`, `EPOCHS`, itd.)
-- `src/data.py` — deterministyczny, stratyfikowany podział zbioru 80/10/10 (zapisywany w osobnym podfolderze `data/emotion_<rozmiar>_seed<seed>/`) + wagi klas
-- `src/main.py` — sanity check (overfit na 1 batchu), kod pełnego treningu pod Etap 3, ewaluacja, logowanie TensorBoard + HParams + `.txt`, zapis/wznawianie checkpointów
-- `src/demo.py` — prosta aplikacja CLI (wpisywanie własnego tekstu na żywo + losowanie/wybór próbki z wyizolowanego zbioru testowego)
+- `src/config.py` - wszystkie parametry projektu w jednym miejscu (`DATASET_SIZE`, `SEED`, `LR`, `BATCH_SIZE`, `EPOCHS`, itd.)
+- `src/data.py` - deterministyczny, stratyfikowany podział zbioru 80/10/10 (zapisywany w osobnym podfolderze `data/emotion_<rozmiar>_seed<seed>/`) + wagi klas
+- `src/main.py` - sanity check (overfit na 1 batchu), kod pełnego treningu pod Etap 3, ewaluacja, logowanie TensorBoard + HParams + `.txt`, zapis/wznawianie checkpointów
+- `src/demo.py` - prosta aplikacja CLI (wpisywanie własnego tekstu na żywo + losowanie/wybór próbki z wyizolowanego zbioru testowego)
 
 ## Zmiana wielkości zbioru danych i hiperparametrów
 
@@ -19,7 +19,7 @@ Wszystkie ustawienia zmienia się bezpośrednio w `src/config.py`, np.:
 DATASET_SIZE = 50_000  # np. 10_000, 50_000 albo None (cały unikalny zbiór)
 ```
 
-Nie trzeba ręcznie usuwać plików `.parquet` — każdy rozmiar zapisuje się w osobnym podfolderze (np. `data/emotion_10000_seed42/`).
+Nie trzeba ręcznie usuwać plików `.parquet` - każdy rozmiar zapisuje się w osobnym podfolderze (np. `data/emotion_10000_seed42/`).
 
 ## Uruchomienie
 
@@ -28,7 +28,7 @@ Instalacja zależności:
 pip install -r requirements.txt
 ```
 
-1. **Sanity check (overfitting na 1 batchu — Etap 2):**
+1. **Sanity check (overfitting na 1 batchu):**
 ```bash
 python src/main.py --mode sanity
 ```

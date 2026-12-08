@@ -1,5 +1,3 @@
-"""Główny skrypt treningowy i sanity check - Klasyfikacja emocji (Etap 2)."""
-
 import argparse
 from datetime import datetime
 import json
@@ -40,7 +38,8 @@ def model_slug(model_name):
 def format_confusion_matrix(cm, labels):
     col_width = max(max(len(lbl) for lbl in labels), len(str(int(cm.max()))) if cm.size else 1, 5) + 2
     row_width = max(max(len(lbl) for lbl in labels), len("true\\pred")) + 2
-    header = f"{'true\\pred':<{row_width}}" + "".join(f"{lbl:>{col_width}}" for lbl in labels)
+    corner_label = "true\\pred"
+    header = f"{corner_label:<{row_width}}" + "".join(f"{lbl:>{col_width}}" for lbl in labels)
     sep = "-" * len(header)
     rows = [header, sep]
     for lbl, row in zip(labels, cm):
@@ -222,9 +221,7 @@ def run_sanity_check(model, optimizer, criterion, loader, device, log, log_text,
     return last_metrics, config.SANITY_STEPS
 
 
-def run_train(
-    model, optimizer, criterion, train_loader, val_loader, test_loader, device, log, log_text, run_name, resume_path=None
-):
+def run_train(model, optimizer, criterion, train_loader, val_loader, test_loader, device, log, log_text, run_name, resume_path=None):
     best_macro_f1 = -1.0
     start_epoch = 1
     global_step = 0
@@ -375,7 +372,6 @@ def main():
     val_loader = DataLoader(EmotionDataset(val_df), batch_size=config.BATCH_SIZE, shuffle=False, collate_fn=collate_fn)
     test_loader = DataLoader(EmotionDataset(test_df), batch_size=config.BATCH_SIZE, shuffle=False, collate_fn=collate_fn)
 
-    # Ważona funkcja Cross-Entropy (zgodnie z prezentacją)
     class_weights = compute_class_weights(train_df["label"], len(config.EMOTION_LABELS), device)
     criterion = nn.CrossEntropyLoss(weight=class_weights)
 

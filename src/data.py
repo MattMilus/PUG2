@@ -1,5 +1,3 @@
-"""Wczytywanie i deterministyczny podział zbioru dair-ai/emotion (80/10/10)."""
-
 import os
 from datasets import load_dataset
 import pandas as pd
@@ -9,20 +7,23 @@ from torch.utils.data import Dataset
 
 from config import DATA_DIR, DATASET_SIZE, SEED, TEST_RATIO, TRAIN_RATIO, VAL_RATIO
 
-
-def load_emotion_splits(dataset_size=DATASET_SIZE, seed=SEED):
-    """Zwraca (train_df, val_df, test_df) dla ustalonej, powtarzalnej próbki danych."""
+def create_paths(dataset_size=DATASET_SIZE, seed=SEED):
     size_tag = "all" if dataset_size is None else str(dataset_size)
     split_dir = os.path.join(DATA_DIR, f"emotion_{size_tag}_seed{seed}")
     train_path = os.path.join(split_dir, "train.parquet")
     val_path = os.path.join(split_dir, "val.parquet")
     test_path = os.path.join(split_dir, "test.parquet")
+    return split_dir, train_path, val_path, test_path
 
-    # Jeśli próbka była już wygenerowana, wczytujemy ją z dysku (zawsze identyczne dane)
-    if os.path.exists(train_path) and os.path.exists(val_path) and os.path.exists(test_path):
-        return pd.read_parquet(train_path), pd.read_parquet(val_path), pd.read_parquet(test_path)
+def already_generated(train_path, val_path, test_path):
+    return os.path.exists(train_path) and os.path.exists(val_path) and os.path.exists(test_path)
 
-    # Surowy zbiór unsplit zapisujemy lokalnie raz, żeby zmiana DATASET_SIZE była błyskawiczna
+def remove_text_duplicates(df):
+    df["text"] = df["text"].astype(str).str.strip()
+    df["label"] = df["label"].astype(int)
+    return df[df["text"].str.len() > 0].drop_duplicates(subset=["text"]).reset_index(drop=True)
+
+def load_or_cache_raw_emotion_dataset(df):
     raw_path = os.path.join(DATA_DIR, "raw", "dair_ai_emotion_unsplit.parquet")
     if os.path.exists(raw_path):
         df = pd.read_parquet(raw_path)
@@ -31,13 +32,9 @@ def load_emotion_splits(dataset_size=DATASET_SIZE, seed=SEED):
         ds = load_dataset("dair-ai/emotion", "unsplit")["train"]
         df = pd.DataFrame({"text": ds["text"], "label": ds["label"]})
         df.to_parquet(raw_path, index=False)
+    return df 
 
-    # Usuwamy duplikaty tekstów, żeby ten sam wpis nie trafił naraz do train i val/test
-    df["text"] = df["text"].astype(str).str.strip()
-    df["label"] = df["label"].astype(int)
-    df = df[df["text"].str.len() > 0].drop_duplicates(subset=["text"]).reset_index(drop=True)
-
-    # Stratyfikowana selekcja reprezentatywnej puli o rozmiarze dataset_size
+def select_stratified_subset(df, dataset_size, seed):
     if dataset_size is not None and dataset_size < len(df):
         df, _ = train_test_split(
             df,
@@ -45,8 +42,9 @@ def load_emotion_splits(dataset_size=DATASET_SIZE, seed=SEED):
             stratify=df["label"],
             random_state=seed,
         )
-
-    # Podział stratyfikowany 80% train / 10% val / 10% test
+    return df
+    
+def create_emotion_splits(df, seed):
     train_df, temp_df = train_test_split(
         df,
         train_size=TRAIN_RATIO,
@@ -64,13 +62,30 @@ def load_emotion_splits(dataset_size=DATASET_SIZE, seed=SEED):
     val_df = val_df.reset_index(drop=True)
     test_df = test_df.reset_index(drop=True)
 
+    return train_df, val_df, test_df
+
+def load_emotion_splits(dataset_size=DATASET_SIZE, seed=SEED):
+    """Zwraca (train_df, val_df, test_df) dla ustalonej, powtarzalnej próbki danych."""
+    split_dir, train_path, val_path, test_path = create_paths(dataset_size, seed)
+
+    if already_generated(train_path, val_path, test_path):
+        return pd.read_parquet(train_path), pd.read_parquet(val_path), pd.read_parquet(test_path)
+
+    df = load_or_cache_raw_emotion_dataset(df)
+
+    df = remove_text_duplicates(df)
+
+    df = select_stratified_subset(df, dataset_size, seed)
+
+    train_df, val_df, test_df = create_emotion_splits(df, seed)
+
     os.makedirs(split_dir, exist_ok=True)
     train_df.to_parquet(train_path, index=False)
     val_df.to_parquet(val_path, index=False)
     test_df.to_parquet(test_path, index=False)
 
     print(
-        f"Zapisano deterministyczny podział w {split_dir} "
+        f"Zapisano deterministyczny podzial w {split_dir} "
         f"(train={len(train_df)}, val={len(val_df)}, test={len(test_df)})"
     )
     return train_df, val_df, test_df
